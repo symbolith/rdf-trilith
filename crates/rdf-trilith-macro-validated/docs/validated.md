@@ -2,6 +2,14 @@
 
 Each macro defines a `#[repr(transparent)]` validated newtype and its trait surface. `Deref` is reserved for the owned→borrowed→str chain. `Borrow` guarantees identical `Eq`/`Ord`/`Hash` results for borrowed and owned forms, enabling collection key lookups by reference. `Display` gives every generated type `ToString` via std's blanket impl.
 
+## validated!
+
+```
+validated!(vis TypeBuf for Type, validate => Error)
+```
+
+Expands to `validated_str!` for `Type` and `validated_string!` for `TypeBuf` with the same validator, so every `TypeBuf` derefs to a valid `Type`. Use it for every borrowed/owned pair; `validated_str!` alone is for borrowed types without an owned form.
+
 ## validated_str!
 
 ```
@@ -19,6 +27,8 @@ Type     -Display→  { fmt::Result }
 ```
 
 ## validated_string!
+
+Hidden; called only by `validated!`.
 
 ```
 validated_string!(vis TypeBuf for Type, validate => Error)

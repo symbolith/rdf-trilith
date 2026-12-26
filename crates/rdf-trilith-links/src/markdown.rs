@@ -1,5 +1,5 @@
 use rdf_trilith_iri::{IriAbsolute, IriRelative};
-use rdf_trilith_macro_validated::{validated_str, validated_string};
+use rdf_trilith_macro_validated::validated;
 
 use crate::link::{ConversionError, Key, Link, Target, ValidationError, validate_newline_free};
 
@@ -18,8 +18,7 @@ pub enum MarkdownDestination<'a> {
     Empty,
 }
 
-validated_str!(pub MarkdownText, validate_markdown_text => ValidationError);
-validated_string!(pub MarkdownTextBuf for MarkdownText, validate_markdown_text => ValidationError);
+validated!(pub MarkdownTextBuf for MarkdownText, validate_markdown_text => ValidationError);
 
 fn validate_markdown_text(input: &str) -> Result<(), ValidationError> {
     validate_newline_free(input)?;
@@ -47,8 +46,7 @@ fn validate_markdown_text(input: &str) -> Result<(), ValidationError> {
     }
 }
 
-validated_str!(pub MarkdownTitle, validate_markdown_title => ValidationError);
-validated_string!(pub MarkdownTitleBuf for MarkdownTitle, validate_markdown_title => ValidationError);
+validated!(pub MarkdownTitleBuf for MarkdownTitle, validate_markdown_title => ValidationError);
 
 fn validate_markdown_title(input: &str) -> Result<(), ValidationError> {
     validate_newline_free(input)?;

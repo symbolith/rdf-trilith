@@ -16,7 +16,7 @@
 
 ### Term types
 
-`BlankNode`/`BlankNodeBuf` are `#[repr(transparent)]` newtypes generated with rdf-trilith-macro-validated's `validated_str!`/`validated_string!` macros. `Literal` is a component struct (lexical form, datatype, language tag) with no borrowed mirror; `LiteralBuf` is an alias for it, specified in [rdf-12.md](rdf-12.md).
+`BlankNode`/`BlankNodeBuf` are `#[repr(transparent)]` newtypes generated with rdf-trilith-macro-validated's `validated!` macro. `Literal` is a component struct (lexical form, datatype, language tag) with no borrowed mirror; `LiteralBuf` is an alias for it, specified in [rdf-12.md](rdf-12.md).
 
 | Term type  | Borrowed    | Owned          |
 |------------|-------------|----------------|

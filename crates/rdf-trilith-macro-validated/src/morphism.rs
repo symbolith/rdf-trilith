@@ -1,4 +1,4 @@
-/// Declares a morphism relationship between two [`validated_str!`] / [`validated_string!`] pairs.
+/// Declares a morphism relationship between two [`validated!`](crate::validated!) pairs.
 ///
 /// The generated impls use zero-cost pointer casts so that a reference to
 /// the narrow (more restrictive) type also serves as a reference to the

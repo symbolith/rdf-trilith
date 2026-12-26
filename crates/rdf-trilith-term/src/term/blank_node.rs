@@ -1,9 +1,8 @@
-use rdf_trilith_macro_validated::{validated_str, validated_string};
+use rdf_trilith_macro_validated::validated;
 
 use crate::ValidationError;
 
-validated_str!(pub BlankNode, validate_blank_node_label => ValidationError);
-validated_string!(pub BlankNodeBuf for BlankNode, validate_blank_node_label => ValidationError);
+validated!(pub BlankNodeBuf for BlankNode, validate_blank_node_label => ValidationError);
 
 fn validate_blank_node_label(input: &str) -> Result<(), ValidationError> {
     let mut characters = input.chars();

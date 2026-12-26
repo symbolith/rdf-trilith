@@ -1,9 +1,8 @@
-use rdf_trilith_macro_validated::{validated_str, validated_string};
+use rdf_trilith_macro_validated::validated;
 
 use crate::ValidationError;
 
-validated_str!(pub LanguageTag, validate_language_tag => ValidationError);
-validated_string!(pub LanguageTagBuf for LanguageTag, validate_language_tag => ValidationError);
+validated!(pub LanguageTagBuf for LanguageTag, validate_language_tag => ValidationError);
 
 fn validate_language_tag(input: &str) -> Result<(), ValidationError> {
     if is_well_formed_language_tag(input) {

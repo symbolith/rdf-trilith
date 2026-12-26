@@ -1,4 +1,4 @@
-use rdf_trilith_macro_validated::{validated_str, validated_string};
+use rdf_trilith_macro_validated::validated;
 
 use crate::link::{ConversionError, Key, Link, Target, ValidationError, validate_newline_free};
 
@@ -8,8 +8,7 @@ pub struct WikiLink<'a> {
     pub text: Option<&'a WikiText>,
 }
 
-validated_str!(pub WikiTarget, validate_wiki_target => ValidationError);
-validated_string!(pub WikiTargetBuf for WikiTarget, validate_wiki_target => ValidationError);
+validated!(pub WikiTargetBuf for WikiTarget, validate_wiki_target => ValidationError);
 
 impl WikiTarget {
     pub fn path(&self) -> &str {
@@ -46,8 +45,7 @@ fn validate_wiki_target(input: &str) -> Result<(), ValidationError> {
     }
 }
 
-validated_str!(pub WikiSection, validate_wiki_section => ValidationError);
-validated_string!(pub WikiSectionBuf for WikiSection, validate_wiki_section => ValidationError);
+validated!(pub WikiSectionBuf for WikiSection, validate_wiki_section => ValidationError);
 
 fn validate_wiki_section(input: &str) -> Result<(), ValidationError> {
     validate_newline_free(input)?;
@@ -57,8 +55,7 @@ fn validate_wiki_section(input: &str) -> Result<(), ValidationError> {
     validate_no_forbidden_characters(input, &['|', '[', ']'])
 }
 
-validated_str!(pub WikiText, validate_wiki_text => ValidationError);
-validated_string!(pub WikiTextBuf for WikiText, validate_wiki_text => ValidationError);
+validated!(pub WikiTextBuf for WikiText, validate_wiki_text => ValidationError);
 
 fn validate_wiki_text(input: &str) -> Result<(), ValidationError> {
     validate_newline_free(input)?;

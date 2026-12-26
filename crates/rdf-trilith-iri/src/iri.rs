@@ -1,4 +1,4 @@
-use rdf_trilith_macro_validated::{morphism, validated_str, validated_string};
+use rdf_trilith_macro_validated::{morphism, validated, validated_str};
 
 use crate::validate::{
     ValidationError, validate_authority, validate_fragment, validate_iri, validate_iri_absolute,
@@ -7,26 +7,16 @@ use crate::validate::{
     validate_uri_reference, validate_uri_relative,
 };
 
-validated_str!(pub Iri, validate_iri => ValidationError);
-validated_str!(pub IriAbsolute, validate_iri_absolute => ValidationError);
-validated_str!(pub IriNormalized, validate_iri_normalized => ValidationError);
-validated_str!(pub IriReference, validate_iri_reference => ValidationError);
-validated_str!(pub IriRelative, validate_iri_relative => ValidationError);
-validated_str!(pub Uri, validate_uri => ValidationError);
-validated_str!(pub UriAbsolute, validate_uri_absolute => ValidationError);
-validated_str!(pub UriNormalized, validate_uri_normalized => ValidationError);
-validated_str!(pub UriReference, validate_uri_reference => ValidationError);
-validated_str!(pub UriRelative, validate_uri_relative => ValidationError);
-validated_string!(pub IriAbsoluteBuf for IriAbsolute, validate_iri_absolute => ValidationError);
-validated_string!(pub IriBuf for Iri, validate_iri => ValidationError);
-validated_string!(pub IriNormalizedBuf for IriNormalized, validate_iri_normalized => ValidationError);
-validated_string!(pub IriReferenceBuf for IriReference, validate_iri_reference => ValidationError);
-validated_string!(pub IriRelativeBuf for IriRelative, validate_iri_relative => ValidationError);
-validated_string!(pub UriAbsoluteBuf for UriAbsolute, validate_uri_absolute => ValidationError);
-validated_string!(pub UriBuf for Uri, validate_uri => ValidationError);
-validated_string!(pub UriNormalizedBuf for UriNormalized, validate_uri_normalized => ValidationError);
-validated_string!(pub UriReferenceBuf for UriReference, validate_uri_reference => ValidationError);
-validated_string!(pub UriRelativeBuf for UriRelative, validate_uri_relative => ValidationError);
+validated!(pub IriAbsoluteBuf for IriAbsolute, validate_iri_absolute => ValidationError);
+validated!(pub IriBuf for Iri, validate_iri => ValidationError);
+validated!(pub IriNormalizedBuf for IriNormalized, validate_iri_normalized => ValidationError);
+validated!(pub IriReferenceBuf for IriReference, validate_iri_reference => ValidationError);
+validated!(pub IriRelativeBuf for IriRelative, validate_iri_relative => ValidationError);
+validated!(pub UriAbsoluteBuf for UriAbsolute, validate_uri_absolute => ValidationError);
+validated!(pub UriBuf for Uri, validate_uri => ValidationError);
+validated!(pub UriNormalizedBuf for UriNormalized, validate_uri_normalized => ValidationError);
+validated!(pub UriReferenceBuf for UriReference, validate_uri_reference => ValidationError);
+validated!(pub UriRelativeBuf for UriRelative, validate_uri_relative => ValidationError);
 
 pub type Base = IriAbsolute;
 pub type BaseBuf = IriAbsoluteBuf;
