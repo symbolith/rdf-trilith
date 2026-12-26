@@ -87,7 +87,7 @@ impl Triple for (SubjectBuf, PredicateBuf, ObjectBuf, Option<GraphNameBuf>) {
 
 #[cfg(test)]
 mod tests {
-    use rdf_trilith_term::{Iri, IriBuf, LexicalFormBuf, Literal};
+    use rdf_trilith_term::{Iri, IriBuf, Literal};
 
     use super::*;
 
@@ -101,7 +101,7 @@ mod tests {
 
     fn simple(text: &str) -> Literal {
         Literal::Simple {
-            lexical_form: LexicalFormBuf::new(text).unwrap(),
+            lexical_form: text.to_owned(),
         }
     }
 

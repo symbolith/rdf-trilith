@@ -7,7 +7,7 @@
 
 ## Scope
 
-- term types: `BlankNode`/`BlankNodeBuf`, `Literal` (IRIs come from rdf-trilith-iri)
+- term types: `BlankNode`/`BlankNodeBuf`, `Literal` with `DatatypeIri`/`DatatypeIriBuf` and `LanguageTag`/`LanguageTagBuf` (IRIs come from rdf-trilith-iri)
 - enums: `Subject`, `Object`, `Term`, each as a borrowed/owned pair
 - `Predicate` is not an enum: it is exactly an IRI, aliased to `Iri`/`IriBuf`
 - rdf-trilith-macro-enum's `morphism!` macro generating the conversion surface between term types and enums, and between enums
@@ -16,7 +16,7 @@
 
 ### Term types
 
-`BlankNode`/`BlankNodeBuf` are `#[repr(transparent)]` newtypes generated with rdf-trilith-macro-validated's `validated!` macro. `Literal` is a component struct (lexical form, datatype, language tag) with no borrowed mirror; `LiteralBuf` is an alias for it, specified in [rdf-12.md](rdf-12.md).
+`BlankNode`/`BlankNodeBuf` are `#[repr(transparent)]` newtypes generated with rdf-trilith-macro-validated's `validated!` macro, and so are `LanguageTag`/`LanguageTagBuf` and `DatatypeIri`/`DatatypeIriBuf`. `Literal` is an enum with one variant per shape (simple, typed, language-tagged) and no borrowed mirror; `LiteralBuf` is an alias for it, specified in [rdf-12.md](rdf-12.md).
 
 | Term type  | Borrowed    | Owned          |
 |------------|-------------|----------------|

@@ -1,24 +1,28 @@
+mod datatype_iri;
 mod language_tag;
-mod lexical_form;
 
+pub use datatype_iri::{DatatypeIri, DatatypeIriBuf};
 pub use language_tag::{LanguageTag, LanguageTagBuf};
-pub use lexical_form::{LexicalForm, LexicalFormBuf};
-
-use crate::IriBuf;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Literal {
     Simple {
-        lexical_form: LexicalFormBuf,
+        lexical_form: String,
     },
     Typed {
-        lexical_form: LexicalFormBuf,
-        datatype_iri: IriBuf,
+        lexical_form: String,
+        datatype_iri: DatatypeIriBuf,
     },
     LanguageTagged {
-        lexical_form: LexicalFormBuf,
+        lexical_form: String,
         language_tag: LanguageTagBuf,
     },
 }
 
 pub type LiteralBuf = Literal;
+
+impl From<&Literal> for LiteralBuf {
+    fn from(literal: &Literal) -> Self {
+        literal.clone()
+    }
+}

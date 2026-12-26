@@ -13,7 +13,7 @@ pub use rdf_trilith_iri::{
     Iri, IriAbsolute, IriAbsoluteBuf, IriBuf, IriNormalized, IriNormalizedBuf,
 };
 pub use term::{
-    BlankNode, BlankNodeBuf, LanguageTag, LanguageTagBuf, LexicalForm, LexicalFormBuf, Literal,
+    BlankNode, BlankNodeBuf, DatatypeIri, DatatypeIriBuf, LanguageTag, LanguageTagBuf, Literal,
     LiteralBuf, Term, TermBuf,
 };
 
@@ -27,7 +27,7 @@ mod tests {
 
     fn english(text: &str) -> Literal {
         Literal::LanguageTagged {
-            lexical_form: LexicalFormBuf::new(text).unwrap(),
+            lexical_form: text.to_owned(),
             language_tag: LanguageTagBuf::new("en").unwrap(),
         }
     }

@@ -2,7 +2,7 @@ mod blank_node;
 mod literal;
 
 pub use blank_node::{BlankNode, BlankNodeBuf};
-pub use literal::{LanguageTag, LanguageTagBuf, LexicalForm, LexicalFormBuf, Literal, LiteralBuf};
+pub use literal::{DatatypeIri, DatatypeIriBuf, LanguageTag, LanguageTagBuf, Literal, LiteralBuf};
 
 use rdf_trilith_macro_enum::morphism;
 
