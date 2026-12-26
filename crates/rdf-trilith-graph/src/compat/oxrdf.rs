@@ -1,39 +1,28 @@
-//! Conversions between [`oxrdf`] triples and rdf-trilith-graph types.
+//! Conversions between [`oxrdf`] triples and rdf-trilith-graph triples.
 //!
-//! - `oxrdf::Triple` -TryInto-> `TripleBuf`
-//! - `Triple<'_>` -Into-> `oxrdf::Triple`
-//! - `&TripleBuf` -Into-> `oxrdf::Triple`
+//! - `oxrdf::Triple` -from_oxrdf-> `(SubjectBuf, PredicateBuf, ObjectBuf)`
+//! - `impl Triple` -to_oxrdf-> `oxrdf::Triple`
 
-use rdf_trilith_term::ConversionError;
+use rdf_trilith_term::{ConversionError, ObjectBuf, PredicateBuf, SubjectBuf};
 
-use crate::{Triple, TripleBuf};
+use crate::Triple;
 
-impl TryFrom<oxrdf::Triple> for TripleBuf {
-    type Error = ConversionError;
-
-    fn try_from(triple: oxrdf::Triple) -> Result<Self, ConversionError> {
-        Ok(Self {
-            subject: triple.subject.into(),
-            predicate: triple.predicate.into(),
-            object: triple.object.try_into()?,
-        })
-    }
+pub fn from_oxrdf(
+    triple: oxrdf::Triple,
+) -> Result<(SubjectBuf, PredicateBuf, ObjectBuf), ConversionError> {
+    Ok((
+        triple.subject.into(),
+        triple.predicate.into(),
+        triple.object.try_into()?,
+    ))
 }
 
-impl From<Triple<'_>> for oxrdf::Triple {
-    fn from(triple: Triple<'_>) -> Self {
-        Self::new(
-            oxrdf::NamedOrBlankNode::from(triple.subject),
-            oxrdf::NamedNodeRef::from(triple.predicate),
-            oxrdf::Term::from(triple.object),
-        )
-    }
-}
-
-impl From<&TripleBuf> for oxrdf::Triple {
-    fn from(triple: &TripleBuf) -> Self {
-        Triple::from(triple).into()
-    }
+pub fn to_oxrdf(triple: impl Triple) -> oxrdf::Triple {
+    oxrdf::Triple::new(
+        oxrdf::NamedOrBlankNode::from(triple.subject()),
+        oxrdf::NamedNodeRef::from(triple.predicate()),
+        oxrdf::Term::from(triple.object()),
+    )
 }
 
 #[cfg(test)]
@@ -48,27 +37,27 @@ mod tests {
 
     #[test]
     fn owned_round_trip() {
-        let triple = TripleBuf::new(
-            iri("http://x/s"),
+        let triple = (
+            SubjectBuf::from(iri("http://x/s")),
             iri("http://x/p"),
-            Literal::Simple {
+            ObjectBuf::from(Literal::Simple {
                 lexical_form: LexicalFormBuf::new("hello").unwrap(),
-            },
+            }),
         );
-        let converted = oxrdf::Triple::from(&triple);
+        let converted = to_oxrdf(&triple);
         assert_eq!(converted.to_string(), "<http://x/s> <http://x/p> \"hello\"");
-        assert_eq!(TripleBuf::try_from(converted), Ok(triple));
+        assert_eq!(from_oxrdf(converted), Ok(triple));
     }
 
     #[test]
     fn borrowed_converts() {
-        let triple = Triple::new(
-            Iri::new("http://x/s").unwrap(),
+        let triple = (
+            Iri::new("http://x/s").unwrap().into(),
             Iri::new("http://x/p").unwrap(),
-            Iri::new("http://x/o").unwrap(),
+            Iri::new("http://x/o").unwrap().into(),
         );
         assert_eq!(
-            oxrdf::Triple::from(triple).to_string(),
+            to_oxrdf(triple).to_string(),
             "<http://x/s> <http://x/p> <http://x/o>",
         );
     }

@@ -3,7 +3,7 @@ name = "rdf-trilith-graph"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
-description = "RDF graph: triples as borrowed/owned pairs with graph traits and an in-memory implementation"
+description = "RDF graph: the Triple trait, graph traits and an in-memory implementation"
 license.workspace = true
 
 [features]

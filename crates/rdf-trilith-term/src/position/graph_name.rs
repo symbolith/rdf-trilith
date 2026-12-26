@@ -1,13 +1,14 @@
 use rdf_trilith_macro_enum::morphism;
-use rdf_trilith_term::{
+
+use crate::{
     BlankNode, BlankNodeBuf, Iri, IriAbsolute, IriAbsoluteBuf, IriBuf, IriNormalized,
     IriNormalizedBuf, Subject, SubjectBuf, Term, TermBuf,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum GraphName<'d> {
-    Iri(&'d Iri),
-    BlankNode(&'d BlankNode),
+pub enum GraphName<'a> {
+    Iri(&'a Iri),
+    BlankNode(&'a BlankNode),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -21,8 +22,8 @@ morphism!(IriNormalized as Iri => GraphName);
 morphism!(IriAbsolute as Iri => GraphName);
 morphism!(Subject => GraphName { Iri, BlankNode });
 
-impl<'d> From<GraphName<'d>> for Subject<'d> {
-    fn from(graph_name: GraphName<'d>) -> Self {
+impl<'a> From<GraphName<'a>> for Subject<'a> {
+    fn from(graph_name: GraphName<'a>) -> Self {
         match graph_name {
             GraphName::Iri(iri) => Self::Iri(iri),
             GraphName::BlankNode(blank_node) => Self::BlankNode(blank_node),
@@ -39,8 +40,8 @@ impl From<GraphNameBuf> for SubjectBuf {
     }
 }
 
-impl<'d> From<GraphName<'d>> for Term<'d> {
-    fn from(graph_name: GraphName<'d>) -> Self {
+impl<'a> From<GraphName<'a>> for Term<'a> {
+    fn from(graph_name: GraphName<'a>) -> Self {
         match graph_name {
             GraphName::Iri(iri) => Self::Iri(iri),
             GraphName::BlankNode(blank_node) => Self::BlankNode(blank_node),

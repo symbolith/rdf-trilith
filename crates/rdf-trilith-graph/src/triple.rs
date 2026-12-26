@@ -1,86 +1,87 @@
-use rdf_trilith_term::{Object, ObjectBuf, Predicate, PredicateBuf, Subject, SubjectBuf};
+use rdf_trilith_term::{
+    GraphName, GraphNameBuf, Object, ObjectBuf, Predicate, PredicateBuf, Subject, SubjectBuf,
+};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Triple<'g> {
-    pub subject: Subject<'g>,
-    pub predicate: Predicate<'g>,
-    pub object: Object<'g>,
+pub trait Triple {
+    fn subject(&self) -> Subject<'_>;
+    fn predicate(&self) -> Predicate<'_>;
+    fn object(&self) -> Object<'_>;
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct TripleBuf {
-    pub subject: SubjectBuf,
-    pub predicate: PredicateBuf,
-    pub object: ObjectBuf,
-}
+impl<Inner: Triple + ?Sized> Triple for &Inner {
+    fn subject(&self) -> Subject<'_> {
+        (**self).subject()
+    }
 
-impl<'g> Triple<'g> {
-    pub fn new(
-        subject: impl Into<Subject<'g>>,
-        predicate: impl Into<Predicate<'g>>,
-        object: impl Into<Object<'g>>,
-    ) -> Self {
-        Self {
-            subject: subject.into(),
-            predicate: predicate.into(),
-            object: object.into(),
-        }
+    fn predicate(&self) -> Predicate<'_> {
+        (**self).predicate()
+    }
+
+    fn object(&self) -> Object<'_> {
+        (**self).object()
     }
 }
 
-impl TripleBuf {
-    pub fn new(
-        subject: impl Into<SubjectBuf>,
-        predicate: impl Into<PredicateBuf>,
-        object: impl Into<ObjectBuf>,
-    ) -> Self {
-        Self {
-            subject: subject.into(),
-            predicate: predicate.into(),
-            object: object.into(),
-        }
+impl Triple for (Subject<'_>, Predicate<'_>, Object<'_>) {
+    fn subject(&self) -> Subject<'_> {
+        self.0
+    }
+
+    fn predicate(&self) -> Predicate<'_> {
+        self.1
+    }
+
+    fn object(&self) -> Object<'_> {
+        self.2
     }
 }
 
-impl<'g, S, P, O> From<(S, P, O)> for Triple<'g>
-where
-    S: Into<Subject<'g>>,
-    P: Into<Predicate<'g>>,
-    O: Into<Object<'g>>,
+impl Triple for (SubjectBuf, PredicateBuf, ObjectBuf) {
+    fn subject(&self) -> Subject<'_> {
+        (&self.0).into()
+    }
+
+    fn predicate(&self) -> Predicate<'_> {
+        &self.1
+    }
+
+    fn object(&self) -> Object<'_> {
+        (&self.2).into()
+    }
+}
+
+impl Triple
+    for (
+        Subject<'_>,
+        Predicate<'_>,
+        Object<'_>,
+        Option<GraphName<'_>>,
+    )
 {
-    fn from((subject, predicate, object): (S, P, O)) -> Self {
-        Self::new(subject, predicate, object)
+    fn subject(&self) -> Subject<'_> {
+        self.0
+    }
+
+    fn predicate(&self) -> Predicate<'_> {
+        self.1
+    }
+
+    fn object(&self) -> Object<'_> {
+        self.2
     }
 }
 
-impl<S, P, O> From<(S, P, O)> for TripleBuf
-where
-    S: Into<SubjectBuf>,
-    P: Into<PredicateBuf>,
-    O: Into<ObjectBuf>,
-{
-    fn from((subject, predicate, object): (S, P, O)) -> Self {
-        Self::new(subject, predicate, object)
+impl Triple for (SubjectBuf, PredicateBuf, ObjectBuf, Option<GraphNameBuf>) {
+    fn subject(&self) -> Subject<'_> {
+        (&self.0).into()
     }
-}
 
-impl<'g> From<&'g TripleBuf> for Triple<'g> {
-    fn from(triple: &'g TripleBuf) -> Self {
-        Self {
-            subject: (&triple.subject).into(),
-            predicate: triple.predicate.as_ref(),
-            object: (&triple.object).into(),
-        }
+    fn predicate(&self) -> Predicate<'_> {
+        &self.1
     }
-}
 
-impl From<Triple<'_>> for TripleBuf {
-    fn from(triple: Triple<'_>) -> Self {
-        Self {
-            subject: triple.subject.into(),
-            predicate: triple.predicate.to_owned(),
-            object: triple.object.into(),
-        }
+    fn object(&self) -> Object<'_> {
+        (&self.2).into()
     }
 }
 
@@ -105,46 +106,54 @@ mod tests {
     }
 
     #[test]
-    fn borrowed_from_references() {
+    fn borrowed_reads_positions() {
         let literal = simple("hello");
-        let triple = Triple::new(iri("http://x/s"), iri("http://x/p"), &literal);
-        assert_eq!(triple.subject.as_iri(), Some(iri("http://x/s")));
-        assert_eq!(triple.object.as_literal(), Some(&literal));
-    }
-
-    #[test]
-    fn buf_from_owned_moves() {
-        let triple = TripleBuf::new(
-            iri_buf("http://x/s"),
-            iri_buf("http://x/p"),
-            simple("hello"),
+        let triple = (
+            Subject::from(iri("http://x/s")),
+            iri("http://x/p"),
+            Object::from(&literal),
         );
-        assert!(matches!(triple.subject, SubjectBuf::Iri(_)));
-        assert!(matches!(triple.object, ObjectBuf::Literal(_)));
+        assert_eq!(triple.subject().as_iri(), Some(iri("http://x/s")));
+        assert_eq!(triple.predicate(), iri("http://x/p"));
+        assert_eq!(triple.object().as_literal(), Some(&literal));
     }
 
     #[test]
-    fn tuples_convert() {
-        let borrowed: Triple<'_> = (iri("http://x/s"), iri("http://x/p"), iri("http://x/o")).into();
-        let owned: TripleBuf = (iri_buf("http://x/s"), iri_buf("http://x/p"), simple("hi")).into();
-        assert_eq!(borrowed.predicate, iri("http://x/p"));
-        assert!(matches!(owned.object, ObjectBuf::Literal(_)));
-    }
-
-    #[test]
-    fn ownership_bridge_round_trip() {
-        let owned = TripleBuf::new(
-            iri_buf("http://x/s"),
+    fn owned_reads_positions() {
+        let triple = (
+            SubjectBuf::from(iri_buf("http://x/s")),
             iri_buf("http://x/p"),
-            simple("hello"),
+            ObjectBuf::from(simple("hello")),
         );
-        let borrowed = Triple::from(&owned);
-        assert_eq!(TripleBuf::from(borrowed), owned);
+        assert_eq!(triple.subject().as_iri(), Some(iri("http://x/s")));
+        assert_eq!(triple.predicate(), iri("http://x/p"));
+        assert_eq!(triple.object().as_literal(), Some(&simple("hello")));
     }
 
     #[test]
-    fn borrowed_is_copy() {
-        fn assert_copy<T: Copy>() {}
-        assert_copy::<Triple<'_>>();
+    fn quads_read_as_triples() {
+        let owned = (
+            SubjectBuf::from(iri_buf("http://x/s")),
+            iri_buf("http://x/p"),
+            ObjectBuf::from(iri_buf("http://x/o")),
+            Some(GraphNameBuf::from(iri_buf("http://x/g"))),
+        );
+        let borrowed = (owned.subject(), owned.predicate(), owned.object(), None);
+        assert_eq!(borrowed.subject(), owned.subject());
+        assert_eq!(borrowed.predicate(), owned.predicate());
+        assert_eq!(borrowed.object(), owned.object());
+    }
+
+    #[test]
+    fn references_delegate() {
+        let owned = (
+            SubjectBuf::from(iri_buf("http://x/s")),
+            iri_buf("http://x/p"),
+            ObjectBuf::from(iri_buf("http://x/o")),
+        );
+        let reference = &owned;
+        assert_eq!(reference.subject(), owned.subject());
+        assert_eq!(reference.predicate(), owned.predicate());
+        assert_eq!(reference.object(), owned.object());
     }
 }

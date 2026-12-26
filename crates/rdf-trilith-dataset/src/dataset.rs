@@ -1,25 +1,15 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use rdf_trilith_graph::{Graph, GraphMut, MemoryGraph, Triple, TripleBuf};
+use rdf_trilith_graph::{Graph, MemoryGraph, Triple};
+use rdf_trilith_term::{GraphName, GraphNameBuf, ObjectBuf, PredicateBuf, SubjectBuf};
 
-use crate::graph_name::{GraphName, GraphNameBuf};
-use crate::quad::{Quad, QuadBuf};
+use crate::quad::Quad;
 
 pub trait Dataset {
-    type Triple<'d>
-    where
-        Self: 'd;
-    type Quad<'d>
-    where
-        Self: 'd;
-    type Graph<'d>: Graph<Triple<'d> = Self::Triple<'d>>
-    where
-        Self: 'd;
-
-    fn quads(&self) -> impl Iterator<Item = Self::Quad<'_>>;
-    fn graph(&self, graph_name: Option<GraphName<'_>>) -> Option<&Self::Graph<'_>>;
+    fn quads(&self) -> impl Iterator<Item = &impl Quad>;
+    fn graph(&self, graph_name: Option<GraphName<'_>>) -> Option<&(impl Graph + use<Self>)>;
     fn graph_names(&self) -> impl Iterator<Item = GraphName<'_>>;
-    fn contains<'s>(&'s self, quad: Self::Quad<'s>) -> bool;
+    fn contains(&self, quad: impl Quad) -> bool;
     fn len(&self) -> usize;
 
     fn is_empty(&self) -> bool {
@@ -28,30 +18,16 @@ pub trait Dataset {
 }
 
 pub trait DatasetMut: Dataset {
-    type QuadBuf;
-    fn insert(&mut self, quad: impl Into<Self::QuadBuf>) -> bool;
-    fn remove<'s>(&'s mut self, quad: Self::Quad<'s>) -> bool;
+    fn insert(&mut self, quad: impl Quad) -> bool;
+    fn remove(&mut self, quad: impl Quad) -> bool;
 }
 
-impl<Inner: Dataset> Dataset for &Inner {
-    type Triple<'d>
-        = Inner::Triple<'d>
-    where
-        Self: 'd;
-    type Quad<'d>
-        = Inner::Quad<'d>
-    where
-        Self: 'd;
-    type Graph<'d>
-        = Inner::Graph<'d>
-    where
-        Self: 'd;
-
-    fn quads(&self) -> impl Iterator<Item = Self::Quad<'_>> {
+impl<'a, Inner: Dataset> Dataset for &'a Inner {
+    fn quads(&self) -> impl Iterator<Item = &impl Quad> {
         (**self).quads()
     }
 
-    fn graph(&self, graph_name: Option<GraphName<'_>>) -> Option<&Self::Graph<'_>> {
+    fn graph(&self, graph_name: Option<GraphName<'_>>) -> Option<&(impl Graph + use<'a, Inner>)> {
         (**self).graph(graph_name)
     }
 
@@ -59,7 +35,7 @@ impl<Inner: Dataset> Dataset for &Inner {
         (**self).graph_names()
     }
 
-    fn contains<'s>(&'s self, quad: Self::Quad<'s>) -> bool {
+    fn contains(&self, quad: impl Quad) -> bool {
         (**self).contains(quad)
     }
 
@@ -68,25 +44,12 @@ impl<Inner: Dataset> Dataset for &Inner {
     }
 }
 
-impl<Inner: Dataset> Dataset for &mut Inner {
-    type Triple<'d>
-        = Inner::Triple<'d>
-    where
-        Self: 'd;
-    type Quad<'d>
-        = Inner::Quad<'d>
-    where
-        Self: 'd;
-    type Graph<'d>
-        = Inner::Graph<'d>
-    where
-        Self: 'd;
-
-    fn quads(&self) -> impl Iterator<Item = Self::Quad<'_>> {
+impl<'a, Inner: Dataset> Dataset for &'a mut Inner {
+    fn quads(&self) -> impl Iterator<Item = &impl Quad> {
         (**self).quads()
     }
 
-    fn graph(&self, graph_name: Option<GraphName<'_>>) -> Option<&Self::Graph<'_>> {
+    fn graph(&self, graph_name: Option<GraphName<'_>>) -> Option<&(impl Graph + use<'a, Inner>)> {
         (**self).graph(graph_name)
     }
 
@@ -94,7 +57,7 @@ impl<Inner: Dataset> Dataset for &mut Inner {
         (**self).graph_names()
     }
 
-    fn contains<'s>(&'s self, quad: Self::Quad<'s>) -> bool {
+    fn contains(&self, quad: impl Quad) -> bool {
         (**self).contains(quad)
     }
 
@@ -104,23 +67,62 @@ impl<Inner: Dataset> Dataset for &mut Inner {
 }
 
 impl<Inner: DatasetMut> DatasetMut for &mut Inner {
-    type QuadBuf = Inner::QuadBuf;
-
-    fn insert(&mut self, quad: impl Into<Self::QuadBuf>) -> bool {
+    fn insert(&mut self, quad: impl Quad) -> bool {
         (**self).insert(quad)
     }
 
-    fn remove<'s>(&'s mut self, quad: Self::Quad<'s>) -> bool {
+    fn remove(&mut self, quad: impl Quad) -> bool {
         (**self).remove(quad)
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MemoryDataset(HashMap<Option<GraphNameBuf>, MemoryGraph>);
+pub struct MemoryDataset(HashMap<Option<GraphNameBuf>, QuadGraph>);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct QuadGraph {
+    graph_name: Option<GraphNameBuf>,
+    quads: HashSet<(SubjectBuf, PredicateBuf, ObjectBuf, Option<GraphNameBuf>)>,
+}
+
+impl QuadGraph {
+    fn new(graph_name: Option<GraphNameBuf>) -> Self {
+        Self {
+            graph_name,
+            quads: HashSet::new(),
+        }
+    }
+}
+
+impl Graph for QuadGraph {
+    fn triples(&self) -> impl Iterator<Item = &impl Triple> {
+        self.quads.iter()
+    }
+
+    fn contains(&self, triple: impl Triple) -> bool {
+        self.quads.contains(&owned(triple, self.graph_name.clone()))
+    }
+
+    fn len(&self) -> usize {
+        self.quads.len()
+    }
+}
+
+fn owned(
+    triple: impl Triple,
+    graph_name: Option<GraphNameBuf>,
+) -> (SubjectBuf, PredicateBuf, ObjectBuf, Option<GraphNameBuf>) {
+    (
+        triple.subject().into(),
+        triple.predicate().to_owned(),
+        triple.object().into(),
+        graph_name,
+    )
+}
 
 impl MemoryDataset {
     pub fn new() -> Self {
-        Self(HashMap::from([(None, MemoryGraph::new())]))
+        Self(HashMap::from([(None, QuadGraph::new(None))]))
     }
 }
 
@@ -132,37 +134,35 @@ impl Default for MemoryDataset {
 
 impl From<MemoryGraph> for MemoryDataset {
     fn from(graph: MemoryGraph) -> Self {
-        Self(HashMap::from([(None, graph)]))
+        let quads = graph.triples().map(|triple| owned(triple, None)).collect();
+        Self(HashMap::from([(
+            None,
+            QuadGraph {
+                graph_name: None,
+                quads,
+            },
+        )]))
     }
 }
 
 impl Dataset for MemoryDataset {
-    type Triple<'d> = Triple<'d>;
-    type Quad<'d> = Quad<'d>;
-    type Graph<'d> = MemoryGraph;
-
-    fn quads(&self) -> impl Iterator<Item = Quad<'_>> {
-        self.0.iter().flat_map(|(graph_name, graph)| {
-            graph.triples().map(move |triple| Quad {
-                subject: triple.subject,
-                predicate: triple.predicate,
-                object: triple.object,
-                graph_name: graph_name.as_ref().map(Into::into),
-            })
-        })
+    fn quads(&self) -> impl Iterator<Item = &impl Quad> {
+        self.0.values().flat_map(|graph| graph.quads.iter())
     }
 
-    fn graph(&self, graph_name: Option<GraphName<'_>>) -> Option<&MemoryGraph> {
+    fn graph(&self, graph_name: Option<GraphName<'_>>) -> Option<&(impl Graph + use<>)> {
         self.0.get(&graph_name.map(GraphNameBuf::from))
     }
 
     fn graph_names(&self) -> impl Iterator<Item = GraphName<'_>> {
-        self.0.keys().flatten().map(Into::into)
+        self.0.keys().flatten().map(GraphName::from)
     }
 
-    fn contains<'s>(&'s self, quad: Quad<'s>) -> bool {
-        self.graph(quad.graph_name)
-            .is_some_and(|graph| graph.contains(quad.triple()))
+    fn contains(&self, quad: impl Quad) -> bool {
+        let quad = owned_quad(quad);
+        self.0
+            .get(&quad.3)
+            .is_some_and(|graph| graph.quads.contains(&quad))
     }
 
     fn len(&self) -> usize {
@@ -170,30 +170,29 @@ impl Dataset for MemoryDataset {
     }
 }
 
-impl DatasetMut for MemoryDataset {
-    type QuadBuf = QuadBuf;
+fn owned_quad(quad: impl Quad) -> (SubjectBuf, PredicateBuf, ObjectBuf, Option<GraphNameBuf>) {
+    let graph_name = quad.graph_name().map(GraphNameBuf::from);
+    owned(quad, graph_name)
+}
 
-    fn insert(&mut self, quad: impl Into<QuadBuf>) -> bool {
-        let QuadBuf {
-            subject,
-            predicate,
-            object,
-            graph_name,
-        } = quad.into();
+impl DatasetMut for MemoryDataset {
+    fn insert(&mut self, quad: impl Quad) -> bool {
+        let quad = owned_quad(quad);
         self.0
-            .entry(graph_name)
-            .or_default()
-            .insert(TripleBuf::new(subject, predicate, object))
+            .entry(quad.3.clone())
+            .or_insert_with_key(|graph_name| QuadGraph::new(graph_name.clone()))
+            .quads
+            .insert(quad)
     }
 
-    fn remove<'s>(&'s mut self, quad: Quad<'s>) -> bool {
-        let graph_name = quad.graph_name.map(GraphNameBuf::from);
-        let Some(graph) = self.0.get_mut(&graph_name) else {
+    fn remove(&mut self, quad: impl Quad) -> bool {
+        let quad = owned_quad(quad);
+        let Some(graph) = self.0.get_mut(&quad.3) else {
             return false;
         };
-        let removed = graph.remove(quad.triple());
-        if removed && graph.is_empty() && graph_name.is_some() {
-            self.0.remove(&graph_name);
+        let removed = graph.quads.remove(&quad);
+        if removed && graph.quads.is_empty() && quad.3.is_some() {
+            self.0.remove(&quad.3);
         }
         removed
     }
@@ -201,9 +200,8 @@ impl DatasetMut for MemoryDataset {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashSet;
-
-    use rdf_trilith_term::{BlankNodeBuf, Iri, IriBuf};
+    use rdf_trilith_graph::GraphMut;
+    use rdf_trilith_term::{BlankNodeBuf, Iri, IriBuf, Object, Predicate, Subject};
 
     use super::*;
 
@@ -219,19 +217,37 @@ mod tests {
         GraphNameBuf::from(iri_buf(graph))
     }
 
+    fn owned_in(
+        graph_name: Option<GraphNameBuf>,
+    ) -> (SubjectBuf, PredicateBuf, ObjectBuf, Option<GraphNameBuf>) {
+        (
+            iri_buf("http://x/s").into(),
+            iri_buf("http://x/p"),
+            iri_buf("http://x/o").into(),
+            graph_name,
+        )
+    }
+
+    fn borrowed_in(
+        graph_name: Option<GraphName<'_>>,
+    ) -> (
+        Subject<'_>,
+        Predicate<'_>,
+        Object<'_>,
+        Option<GraphName<'_>>,
+    ) {
+        (
+            iri("http://x/s").into(),
+            iri("http://x/p"),
+            iri("http://x/o").into(),
+            graph_name,
+        )
+    }
+
     fn dataset() -> MemoryDataset {
         let mut dataset = MemoryDataset::new();
-        dataset.insert((
-            iri_buf("http://x/s"),
-            iri_buf("http://x/p"),
-            iri_buf("http://x/o"),
-        ));
-        dataset.insert((
-            iri_buf("http://x/s"),
-            iri_buf("http://x/p"),
-            iri_buf("http://x/o"),
-            named("http://x/g"),
-        ));
+        dataset.insert(owned_in(None));
+        dataset.insert(owned_in(Some(named("http://x/g"))));
         dataset
     }
 
@@ -250,15 +266,13 @@ mod tests {
     }
 
     #[test]
-    fn quads_reassemble_borrowed() {
+    fn quads_carry_graph_names() {
         let dataset = dataset();
-        let quads: Vec<Quad<'_>> = dataset.quads().collect();
-        assert_eq!(quads.len(), 2);
-        assert!(quads.iter().any(|quad| quad.graph_name.is_none()));
-        assert!(
-            quads
-                .iter()
-                .any(|quad| quad.graph_name == Some(GraphName::from(iri("http://x/g"))))
+        let names: HashSet<Option<GraphName<'_>>> =
+            dataset.quads().map(|quad| quad.graph_name()).collect();
+        assert_eq!(
+            names,
+            HashSet::from([None, Some(GraphName::from(iri("http://x/g")))])
         );
     }
 
@@ -272,24 +286,12 @@ mod tests {
     #[test]
     fn contains_by_borrowed() {
         let dataset = dataset();
-        let in_default = Quad::new(
-            iri("http://x/s"),
+        assert!(dataset.contains(borrowed_in(None)));
+        assert!(dataset.contains(borrowed_in(Some(GraphName::from(iri("http://x/g"))))));
+        let absent = (
+            Subject::from(iri("http://x/s")),
             iri("http://x/p"),
-            iri("http://x/o"),
-            None,
-        );
-        assert!(dataset.contains(in_default));
-        let in_named = Quad::new(
-            iri("http://x/s"),
-            iri("http://x/p"),
-            iri("http://x/o"),
-            GraphName::from(iri("http://x/g")),
-        );
-        assert!(dataset.contains(in_named));
-        let absent = Quad::new(
-            iri("http://x/s"),
-            iri("http://x/p"),
-            iri("http://x/s"),
+            Object::from(iri("http://x/s")),
             None,
         );
         assert!(!dataset.contains(absent));
@@ -298,12 +300,7 @@ mod tests {
     #[test]
     fn remove_drops_empty_graphs() {
         let mut dataset = dataset();
-        let in_named = Quad::new(
-            iri("http://x/s"),
-            iri("http://x/p"),
-            iri("http://x/o"),
-            GraphName::from(iri("http://x/g")),
-        );
+        let in_named = borrowed_in(Some(GraphName::from(iri("http://x/g"))));
         assert!(dataset.remove(in_named));
         assert!(!dataset.remove(in_named));
         assert_eq!(dataset.graph_names().count(), 0);
@@ -313,12 +310,7 @@ mod tests {
     #[test]
     fn borrowed_quad_round_trips_through_insert() {
         let mut dataset = MemoryDataset::new();
-        let quad = Quad::new(
-            iri("http://x/s"),
-            iri("http://x/p"),
-            iri("http://x/o"),
-            GraphName::from(iri("http://x/g")),
-        );
+        let quad = borrowed_in(Some(GraphName::from(iri("http://x/g"))));
         assert!(dataset.insert(quad));
         assert!(dataset.contains(quad));
     }
@@ -327,39 +319,19 @@ mod tests {
     fn blank_node_named_graph() {
         let mut dataset = MemoryDataset::new();
         let blank_node_buf = BlankNodeBuf::new("b0").unwrap();
-        dataset.insert((
-            iri_buf("http://x/s"),
-            iri_buf("http://x/p"),
-            iri_buf("http://x/o"),
-            GraphNameBuf::from(blank_node_buf.clone()),
-        ));
+        dataset.insert(owned_in(Some(GraphNameBuf::from(blank_node_buf.clone()))));
         let name = GraphName::from(&*blank_node_buf);
         assert!(dataset.graph(Some(name)).is_some());
         assert_eq!(dataset.graph_names().collect::<Vec<_>>(), vec![name]);
-        assert!(dataset.contains(Quad::new(
-            iri("http://x/s"),
-            iri("http://x/p"),
-            iri("http://x/o"),
-            name,
-        )));
+        assert!(dataset.contains(borrowed_in(Some(name))));
     }
 
     #[test]
     fn default_graph_always_exists() {
         let mut dataset = MemoryDataset::new();
         assert!(dataset.graph(None).unwrap().is_empty());
-        dataset.insert((
-            iri_buf("http://x/s"),
-            iri_buf("http://x/p"),
-            iri_buf("http://x/o"),
-        ));
-        let quad = Quad::new(
-            iri("http://x/s"),
-            iri("http://x/p"),
-            iri("http://x/o"),
-            None,
-        );
-        assert!(dataset.remove(quad));
+        dataset.insert(owned_in(None));
+        assert!(dataset.remove(borrowed_in(None)));
         assert!(dataset.is_empty());
         assert!(dataset.graph(None).unwrap().is_empty());
     }
@@ -368,40 +340,40 @@ mod tests {
     fn graph_widens_into_dataset() {
         let mut graph = MemoryGraph::new();
         graph.insert((
-            iri_buf("http://x/s"),
+            SubjectBuf::from(iri_buf("http://x/s")),
             iri_buf("http://x/p"),
-            iri_buf("http://x/o"),
+            ObjectBuf::from(iri_buf("http://x/o")),
         ));
         let dataset = MemoryDataset::from(graph);
         assert_eq!(dataset.len(), 1);
         assert_eq!(dataset.graph_names().count(), 0);
-        assert!(dataset.contains(Quad::new(
-            iri("http://x/s"),
-            iri("http://x/p"),
-            iri("http://x/o"),
-            None,
-        )));
+        assert!(dataset.contains(borrowed_in(None)));
+    }
+
+    #[test]
+    fn graph_of_dataset_reads_triples() {
+        let dataset = dataset();
+        let graph = dataset
+            .graph(Some(GraphName::from(iri("http://x/g"))))
+            .unwrap();
+        let subjects: Vec<Subject<'_>> = graph.triples().map(|triple| triple.subject()).collect();
+        assert_eq!(subjects, vec![Subject::from(iri("http://x/s"))]);
+        assert!(graph.contains(borrowed_in(None)));
     }
 
     #[test]
     fn references_delegate() {
         let mut dataset = MemoryDataset::new();
-        let quad = QuadBuf::new(
-            iri_buf("http://x/s"),
-            iri_buf("http://x/p"),
-            iri_buf("http://x/o"),
-            named("http://x/g"),
-        );
-        let borrowed = Quad::from(&quad);
+        let quad = owned_in(Some(named("http://x/g")));
         {
             let mut mutable = &mut dataset;
-            assert!(DatasetMut::insert(&mut mutable, borrowed));
-            assert!(DatasetMut::remove(&mut mutable, borrowed));
-            assert!(DatasetMut::insert(&mut mutable, borrowed));
-            assert!(Dataset::contains(&mutable, borrowed));
+            assert!(DatasetMut::insert(&mut mutable, &quad));
+            assert!(DatasetMut::remove(&mut mutable, &quad));
+            assert!(DatasetMut::insert(&mut mutable, &quad));
+            assert!(Dataset::contains(&mutable, &quad));
         }
         let shared = &dataset;
-        assert!(Dataset::contains(&shared, borrowed));
+        assert!(Dataset::contains(&shared, &quad));
         assert_eq!(Dataset::quads(&shared).count(), 1);
         assert_eq!(Dataset::graph_names(&shared).count(), 1);
         assert_eq!(Dataset::len(&shared), 1);
@@ -409,53 +381,42 @@ mod tests {
 
     #[test]
     fn generic_code_drills_into_graphs() {
-        fn lookup<'s, D>(dataset: &'s D, quad: Quad<'s>) -> bool
-        where
-            D: Dataset<Triple<'s> = Triple<'s>, Quad<'s> = Quad<'s>>,
-        {
-            let Some(graph) = dataset.graph(quad.graph_name) else {
-                return false;
-            };
-            graph.contains(quad.triple())
+        fn lookup(dataset: &impl Dataset, quad: impl Quad) -> bool {
+            dataset
+                .graph(quad.graph_name())
+                .is_some_and(|graph| graph.contains(&quad))
         }
 
         let dataset = dataset();
         assert!(lookup(
             &dataset,
-            Quad::new(
-                iri("http://x/s"),
-                iri("http://x/p"),
-                iri("http://x/o"),
-                GraphName::from(iri("http://x/g")),
-            ),
+            borrowed_in(Some(GraphName::from(iri("http://x/g"))))
         ));
         assert!(!lookup(
             &dataset,
-            Quad::new(
-                iri("http://x/s"),
-                iri("http://x/p"),
-                iri("http://x/o"),
-                GraphName::from(iri("http://x/other")),
-            ),
+            borrowed_in(Some(GraphName::from(iri("http://x/other"))))
         ));
     }
 
     #[test]
     fn borrowed_store_implements_dataset() {
-        struct BorrowedTriples<'a>(HashSet<Triple<'a>>);
+        struct BorrowedQuads<'a>(
+            HashSet<(
+                Subject<'a>,
+                Predicate<'a>,
+                Object<'a>,
+                Option<GraphName<'a>>,
+            )>,
+        );
 
-        impl<'a> Graph for BorrowedTriples<'a> {
-            type Triple<'g>
-                = Triple<'a>
-            where
-                Self: 'g;
-
-            fn triples(&self) -> impl Iterator<Item = Triple<'a>> {
-                self.0.iter().copied()
+        impl Graph for BorrowedQuads<'_> {
+            fn triples(&self) -> impl Iterator<Item = &impl Triple> {
+                self.0.iter()
             }
 
-            fn contains(&self, triple: Triple<'a>) -> bool {
-                self.0.contains(&triple)
+            fn contains(&self, triple: impl Triple) -> bool {
+                self.0
+                    .contains(&(triple.subject(), triple.predicate(), triple.object(), None))
             }
 
             fn len(&self) -> usize {
@@ -463,36 +424,26 @@ mod tests {
             }
         }
 
-        struct BorrowedDataset<'a>(BorrowedTriples<'a>);
-
-        impl<'a> Dataset for BorrowedDataset<'a> {
-            type Triple<'d>
-                = Triple<'a>
-            where
-                Self: 'd;
-            type Quad<'d>
-                = Quad<'a>
-            where
-                Self: 'd;
-            type Graph<'d>
-                = BorrowedTriples<'a>
-            where
-                Self: 'd;
-
-            fn quads(&self) -> impl Iterator<Item = Quad<'a>> {
-                self.0.triples().map(Quad::from)
+        impl<'a> Dataset for BorrowedQuads<'a> {
+            fn quads(&self) -> impl Iterator<Item = &impl Quad> {
+                self.0.iter()
             }
 
-            fn graph(&self, graph_name: Option<GraphName<'_>>) -> Option<&BorrowedTriples<'a>> {
-                graph_name.is_none().then_some(&self.0)
+            fn graph(&self, graph_name: Option<GraphName<'_>>) -> Option<&(impl Graph + use<'a>)> {
+                graph_name.is_none().then_some(self)
             }
 
             fn graph_names(&self) -> impl Iterator<Item = GraphName<'_>> {
                 std::iter::empty()
             }
 
-            fn contains(&self, quad: Quad<'a>) -> bool {
-                quad.graph_name.is_none() && self.0.contains(quad.triple())
+            fn contains(&self, quad: impl Quad) -> bool {
+                self.0.contains(&(
+                    quad.subject(),
+                    quad.predicate(),
+                    quad.object(),
+                    quad.graph_name(),
+                ))
             }
 
             fn len(&self) -> usize {
@@ -500,14 +451,15 @@ mod tests {
             }
         }
 
-        let subject = iri_buf("http://x/s");
-        let predicate = iri_buf("http://x/p");
-        let object = iri_buf("http://x/o");
-        let triple = Triple::new(&*subject, &*predicate, &*object);
-        let dataset = BorrowedDataset(BorrowedTriples(HashSet::from([triple])));
-        assert_eq!(dataset.len(), 1);
-        assert!(dataset.contains(Quad::from(triple)));
+        let owned = owned_in(None);
+        let dataset = BorrowedQuads(HashSet::from([(
+            owned.subject(),
+            owned.predicate(),
+            owned.object(),
+            None,
+        )]));
+        assert!(Dataset::contains(&dataset, &owned));
+        assert!(dataset.graph(None).unwrap().contains(&owned));
         assert_eq!(dataset.quads().count(), 1);
-        assert!(dataset.graph(None).is_some());
     }
 }

@@ -1,13 +1,12 @@
 use std::collections::HashSet;
 
-use crate::triple::{Triple, TripleBuf};
+use rdf_trilith_term::{ObjectBuf, PredicateBuf, SubjectBuf};
+
+use crate::triple::Triple;
 
 pub trait Graph {
-    type Triple<'g>
-    where
-        Self: 'g;
-    fn triples(&self) -> impl Iterator<Item = Self::Triple<'_>>;
-    fn contains<'s>(&'s self, triple: Self::Triple<'s>) -> bool;
+    fn triples(&self) -> impl Iterator<Item = &impl Triple>;
+    fn contains(&self, triple: impl Triple) -> bool;
     fn len(&self) -> usize;
 
     fn is_empty(&self) -> bool {
@@ -16,22 +15,16 @@ pub trait Graph {
 }
 
 pub trait GraphMut: Graph {
-    type TripleBuf;
-    fn insert(&mut self, triple: impl Into<Self::TripleBuf>) -> bool;
-    fn remove<'s>(&'s mut self, triple: Self::Triple<'s>) -> bool;
+    fn insert(&mut self, triple: impl Triple) -> bool;
+    fn remove(&mut self, triple: impl Triple) -> bool;
 }
 
 impl<Inner: Graph> Graph for &Inner {
-    type Triple<'g>
-        = Inner::Triple<'g>
-    where
-        Self: 'g;
-
-    fn triples(&self) -> impl Iterator<Item = Self::Triple<'_>> {
+    fn triples(&self) -> impl Iterator<Item = &impl Triple> {
         (**self).triples()
     }
 
-    fn contains<'s>(&'s self, triple: Self::Triple<'s>) -> bool {
+    fn contains(&self, triple: impl Triple) -> bool {
         (**self).contains(triple)
     }
 
@@ -41,16 +34,11 @@ impl<Inner: Graph> Graph for &Inner {
 }
 
 impl<Inner: Graph> Graph for &mut Inner {
-    type Triple<'g>
-        = Inner::Triple<'g>
-    where
-        Self: 'g;
-
-    fn triples(&self) -> impl Iterator<Item = Self::Triple<'_>> {
+    fn triples(&self) -> impl Iterator<Item = &impl Triple> {
         (**self).triples()
     }
 
-    fn contains<'s>(&'s self, triple: Self::Triple<'s>) -> bool {
+    fn contains(&self, triple: impl Triple) -> bool {
         (**self).contains(triple)
     }
 
@@ -60,19 +48,17 @@ impl<Inner: Graph> Graph for &mut Inner {
 }
 
 impl<Inner: GraphMut> GraphMut for &mut Inner {
-    type TripleBuf = Inner::TripleBuf;
-
-    fn insert(&mut self, triple: impl Into<Self::TripleBuf>) -> bool {
+    fn insert(&mut self, triple: impl Triple) -> bool {
         (**self).insert(triple)
     }
 
-    fn remove<'s>(&'s mut self, triple: Self::Triple<'s>) -> bool {
+    fn remove(&mut self, triple: impl Triple) -> bool {
         (**self).remove(triple)
     }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct MemoryGraph(HashSet<TripleBuf>);
+pub struct MemoryGraph(HashSet<(SubjectBuf, PredicateBuf, ObjectBuf)>);
 
 impl MemoryGraph {
     pub fn new() -> Self {
@@ -81,14 +67,12 @@ impl MemoryGraph {
 }
 
 impl Graph for MemoryGraph {
-    type Triple<'g> = Triple<'g>;
-
-    fn triples(&self) -> impl Iterator<Item = Triple<'_>> {
-        self.0.iter().map(Triple::from)
+    fn triples(&self) -> impl Iterator<Item = &impl Triple> {
+        self.0.iter()
     }
 
-    fn contains<'s>(&'s self, triple: Triple<'s>) -> bool {
-        self.0.contains(&TripleBuf::from(triple))
+    fn contains(&self, triple: impl Triple) -> bool {
+        self.0.contains(&owned(triple))
     }
 
     fn len(&self) -> usize {
@@ -96,21 +80,27 @@ impl Graph for MemoryGraph {
     }
 }
 
-impl GraphMut for MemoryGraph {
-    type TripleBuf = TripleBuf;
+fn owned(triple: impl Triple) -> (SubjectBuf, PredicateBuf, ObjectBuf) {
+    (
+        triple.subject().into(),
+        triple.predicate().to_owned(),
+        triple.object().into(),
+    )
+}
 
-    fn insert(&mut self, triple: impl Into<TripleBuf>) -> bool {
-        self.0.insert(triple.into())
+impl GraphMut for MemoryGraph {
+    fn insert(&mut self, triple: impl Triple) -> bool {
+        self.0.insert(owned(triple))
     }
 
-    fn remove<'s>(&'s mut self, triple: Triple<'s>) -> bool {
-        self.0.remove(&TripleBuf::from(triple))
+    fn remove(&mut self, triple: impl Triple) -> bool {
+        self.0.remove(&owned(triple))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use rdf_trilith_term::{Iri, IriBuf};
+    use rdf_trilith_term::{Iri, IriBuf, Object, Predicate, Subject};
 
     use super::*;
 
@@ -122,28 +112,34 @@ mod tests {
         IriBuf::new(text).unwrap()
     }
 
-    fn example() -> TripleBuf {
-        TripleBuf::new(
-            iri_buf("http://x/s"),
+    fn example() -> (SubjectBuf, PredicateBuf, ObjectBuf) {
+        (
+            iri_buf("http://x/s").into(),
             iri_buf("http://x/p"),
-            iri_buf("http://x/o"),
+            iri_buf("http://x/o").into(),
         )
     }
 
+    fn borrowed() -> (Subject<'static>, Predicate<'static>, Object<'static>) {
+        (
+            iri("http://x/s").into(),
+            iri("http://x/p"),
+            iri("http://x/o").into(),
+        )
+    }
+
+    fn subjects(graph: &impl Graph) -> Vec<Subject<'_>> {
+        graph.triples().map(|triple| triple.subject()).collect()
+    }
+
     #[test]
-    fn insert_owned_borrowed_and_tuple() {
+    fn insert_owned_borrowed_and_reference() {
         let mut graph = MemoryGraph::new();
         assert!(graph.insert(example()));
-        assert!(!graph.insert(Triple::new(
-            iri("http://x/s"),
-            iri("http://x/p"),
-            iri("http://x/o"),
-        )));
-        assert!(!graph.insert((
-            iri_buf("http://x/s"),
-            iri_buf("http://x/p"),
-            iri_buf("http://x/o"),
-        )));
+        assert!(!graph.insert(borrowed()));
+        let owned = example();
+        assert!(!graph.insert(&owned));
+        assert!(graph.contains(owned));
         assert_eq!(graph.len(), 1);
     }
 
@@ -151,19 +147,16 @@ mod tests {
     fn contains_and_remove() {
         let mut graph = MemoryGraph::new();
         graph.insert(example());
-        let owned = example();
-        assert!(graph.contains(Triple::from(&owned)));
-        assert!(graph.remove(Triple::from(&owned)));
+        assert!(graph.contains(borrowed()));
+        assert!(graph.remove(example()));
         assert!(graph.is_empty());
     }
 
     #[test]
-    fn triples_iterate_borrowed() {
+    fn subjects_outlive_the_iteration() {
         let mut graph = MemoryGraph::new();
         graph.insert(example());
-        let owned = example();
-        let borrowed: Vec<Triple<'_>> = graph.triples().collect();
-        assert_eq!(borrowed, vec![Triple::from(&owned)]);
+        assert_eq!(subjects(&graph), vec![Subject::from(iri("http://x/s"))]);
     }
 
     #[test]
@@ -181,36 +174,32 @@ mod tests {
     #[test]
     fn references_delegate() {
         let mut graph = MemoryGraph::new();
-        let owned = example();
         {
             let mut mutable = &mut graph;
             assert!(GraphMut::insert(&mut mutable, example()));
-            assert!(GraphMut::remove(&mut mutable, Triple::from(&owned)));
+            assert!(GraphMut::remove(&mut mutable, borrowed()));
             assert!(GraphMut::insert(&mut mutable, example()));
-            assert!(Graph::contains(&mutable, Triple::from(&owned)));
+            assert!(Graph::contains(&mutable, borrowed()));
+            assert_eq!(subjects(&mutable).len(), 1);
         }
         let shared = &graph;
-        assert!(Graph::contains(&shared, Triple::from(&owned)));
-        assert_eq!(Graph::triples(&shared).count(), 1);
+        assert!(Graph::contains(&shared, borrowed()));
+        assert_eq!(subjects(&shared).len(), 1);
         assert_eq!(Graph::len(&shared), 1);
     }
 
     #[test]
     fn borrowed_store_implements_graph() {
-        struct BorrowedGraph<'a>(HashSet<Triple<'a>>);
+        struct BorrowedGraph<'a>(HashSet<(Subject<'a>, Predicate<'a>, Object<'a>)>);
 
-        impl<'a> Graph for BorrowedGraph<'a> {
-            type Triple<'g>
-                = Triple<'a>
-            where
-                Self: 'g;
-
-            fn triples(&self) -> impl Iterator<Item = Triple<'a>> {
-                self.0.iter().copied()
+        impl Graph for BorrowedGraph<'_> {
+            fn triples(&self) -> impl Iterator<Item = &impl Triple> {
+                self.0.iter()
             }
 
-            fn contains(&self, triple: Triple<'a>) -> bool {
-                self.0.contains(&triple)
+            fn contains(&self, triple: impl Triple) -> bool {
+                self.0
+                    .contains(&(triple.subject(), triple.predicate(), triple.object()))
             }
 
             fn len(&self) -> usize {
@@ -218,24 +207,13 @@ mod tests {
             }
         }
 
-        impl<'a> GraphMut for BorrowedGraph<'a> {
-            type TripleBuf = Triple<'a>;
-
-            fn insert(&mut self, triple: impl Into<Triple<'a>>) -> bool {
-                self.0.insert(triple.into())
-            }
-
-            fn remove(&mut self, triple: Triple<'a>) -> bool {
-                self.0.remove(&triple)
-            }
-        }
-
-        let subject = iri_buf("http://x/s");
-        let predicate = iri_buf("http://x/p");
-        let object = iri_buf("http://x/o");
-        let mut graph = BorrowedGraph(HashSet::new());
-        assert!(graph.insert((&*subject, &*predicate, &*object)));
-        assert!(graph.contains(Triple::new(&*subject, &*predicate, &*object)));
-        assert_eq!(graph.triples().count(), 1);
+        let owned = example();
+        let graph = BorrowedGraph(HashSet::from([(
+            owned.subject(),
+            owned.predicate(),
+            owned.object(),
+        )]));
+        assert!(graph.contains(&owned));
+        assert_eq!(subjects(&graph), vec![Subject::from(iri("http://x/s"))]);
     }
 }
