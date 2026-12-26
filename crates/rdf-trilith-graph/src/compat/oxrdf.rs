@@ -27,7 +27,7 @@ pub fn to_oxrdf(triple: impl Triple) -> oxrdf::Triple {
 
 #[cfg(test)]
 mod tests {
-    use rdf_trilith_term::{Iri, IriBuf, LexicalFormBuf, Literal};
+    use rdf_trilith_term::{Iri, IriBuf, Literal};
 
     use super::*;
 
@@ -41,7 +41,7 @@ mod tests {
             SubjectBuf::from(iri("http://x/s")),
             iri("http://x/p"),
             ObjectBuf::from(Literal::Simple {
-                lexical_form: LexicalFormBuf::new("hello").unwrap(),
+                lexical_form: "hello".to_owned(),
             }),
         );
         let converted = to_oxrdf(&triple);

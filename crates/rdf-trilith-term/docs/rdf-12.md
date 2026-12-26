@@ -83,15 +83,16 @@ impl<'a> From<&'a ObjectBuf> for Object<'a> {
 
 ## Literals
 
-A 1.2 literal has four components: lexical form, datatype IRI, optional language tag, optional base direction. Term equality is component-wise, and the components exist since 1.1 (direction is the only 1.2 addition), so the literal is a struct, not a validated `str` over an N-Triples lexical form:
+A literal has a lexical form and a datatype IRI, plus a language tag exactly when the datatype is `rdf:langString`; 1.2 adds an optional base direction. A simple literal implies `xsd:string` and a language-tagged one implies `rdf:langString`, so the literal is an enum with one variant per shape, and only `Typed` carries a datatype:
 
 ```rust
-struct Literal {
-    lexical_form: String,
-    datatype: IriBuf,
-    language: Option<LanguageTagBuf>,
-    direction: Option<Direction>,
+enum Literal {
+    Simple { lexical_form: String },
+    Typed { lexical_form: String, datatype_iri: DatatypeIriBuf },
+    LanguageTagged { lexical_form: String, language_tag: LanguageTagBuf },
 }
 ```
 
-There is no borrowed mirror struct: like the `Triple` variant, the borrowed enums reference the owned struct as `&'a Literal` (`LiteralBuf` is an alias). Quoting and escaping belong to serialization, not the data model.
+`DatatypeIriBuf` is a validated IRI that rejects `xsd:string` and `rdf:langString`, so every literal has exactly one representation and the derived `Eq` is term equality. The base direction is not modelled yet.
+
+There is no borrowed mirror: like the `Triple` variant, the borrowed enums reference the owned enum as `&'a Literal` (`LiteralBuf` is an alias). Quoting and escaping belong to serialization, not the data model.

@@ -16,11 +16,11 @@
 //! RDF 1.2 triple terms and directional language-tagged strings have no
 //! rdf-trilith-term representation, so those conversions fail.
 
-use snafu::Snafu;
+use snafu::{ResultExt, Snafu};
 
 use crate::{
-    BlankNode, BlankNodeBuf, LanguageTagBuf, LexicalFormBuf, Literal, Object, ObjectBuf, Subject,
-    SubjectBuf,
+    BlankNode, BlankNodeBuf, DatatypeIriBuf, Iri, LanguageTagBuf, Literal, Object, ObjectBuf,
+    Subject, SubjectBuf, ValidationError,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Snafu)]
@@ -29,6 +29,8 @@ pub enum ConversionError {
     DirectionalLanguageTaggedString,
     #[snafu(display("triple terms are not supported"))]
     TripleTerm,
+    #[snafu(display("invalid datatype IRI"))]
+    Datatype { source: ValidationError },
 }
 
 impl From<oxrdf::BlankNode> for BlankNodeBuf {
@@ -63,7 +65,7 @@ impl TryFrom<oxrdf::Literal> for Literal {
         if direction.is_some() {
             return Err(ConversionError::DirectionalLanguageTaggedString);
         }
-        let lexical_form = unsafe { LexicalFormBuf::new_unchecked(value) };
+        let lexical_form = value;
         Ok(match (datatype, language) {
             (_, Some(language)) => Literal::LanguageTagged {
                 lexical_form,
@@ -71,7 +73,7 @@ impl TryFrom<oxrdf::Literal> for Literal {
             },
             (Some(datatype), None) => Literal::Typed {
                 lexical_form,
-                datatype_iri: datatype.into(),
+                datatype_iri: DatatypeIriBuf::new(datatype.as_str()).context(DatatypeSnafu)?,
             },
             (None, None) => Literal::Simple { lexical_form },
         })
@@ -81,24 +83,23 @@ impl TryFrom<oxrdf::Literal> for Literal {
 impl From<&Literal> for oxrdf::Literal {
     fn from(literal: &Literal) -> Self {
         match literal {
-            Literal::Simple { lexical_form } => {
-                let value: &str = lexical_form;
-                Self::new_simple_literal(value)
-            }
+            Literal::Simple { lexical_form } => Self::new_simple_literal(lexical_form),
             Literal::Typed {
                 lexical_form,
                 datatype_iri,
             } => {
-                let value: &str = lexical_form;
-                Self::new_typed_literal(value, oxrdf::NamedNodeRef::from(&**datatype_iri))
+                let datatype_iri: &Iri = datatype_iri.as_ref();
+                Self::new_typed_literal(lexical_form, oxrdf::NamedNodeRef::from(datatype_iri))
             }
             Literal::LanguageTagged {
                 lexical_form,
                 language_tag,
             } => {
-                let value: &str = lexical_form;
                 let language: &str = language_tag;
-                Self::new_language_tagged_literal_unchecked(value, language.to_ascii_lowercase())
+                Self::new_language_tagged_literal_unchecked(
+                    lexical_form,
+                    language.to_ascii_lowercase(),
+                )
             }
         }
     }
@@ -177,6 +178,32 @@ mod tests {
     }
 
     #[test]
+    fn language_string_without_tag_fails() {
+        let datatype =
+            oxrdf::NamedNodeRef::new("http://www.w3.org/1999/02/22-rdf-syntax-ns#langString")
+                .unwrap();
+        let literal = oxrdf::Literal::new_typed_literal("hi", datatype);
+        assert_eq!(
+            Literal::try_from(literal),
+            Err(ConversionError::Datatype {
+                source: ValidationError::LanguageStringDatatype
+            }),
+        );
+    }
+
+    #[test]
+    fn string_datatype_becomes_simple() {
+        let datatype = oxrdf::NamedNodeRef::new("http://www.w3.org/2001/XMLSchema#string").unwrap();
+        let literal = oxrdf::Literal::new_typed_literal("hi", datatype);
+        assert_eq!(
+            Literal::try_from(literal),
+            Ok(Literal::Simple {
+                lexical_form: "hi".to_owned()
+            }),
+        );
+    }
+
+    #[test]
     fn language_tagged_literal_round_trip() {
         let literal = oxrdf::Literal::new_language_tagged_literal("hi", "en-US").unwrap();
         let converted = Literal::try_from(literal.clone()).unwrap();
@@ -187,7 +214,7 @@ mod tests {
     #[test]
     fn language_tag_is_lowercased() {
         let literal = Literal::LanguageTagged {
-            lexical_form: LexicalFormBuf::new("hi").unwrap(),
+            lexical_form: "hi".to_owned(),
             language_tag: LanguageTagBuf::new("en-US").unwrap(),
         };
         assert_eq!(oxrdf::Literal::from(&literal).language(), Some("en-us"));
