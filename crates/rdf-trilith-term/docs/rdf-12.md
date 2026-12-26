@@ -7,7 +7,7 @@ RDF 1.2 ([rdf12-concepts](https://www.w3.org/TR/rdf12-concepts/)) extends the 1.
 
 ## Triples
 
-A triple is a plain tuple, no struct:
+The default forms of a triple are plain tuples, no struct:
 
 ```rust
 type Predicate<'a> = &'a Iri;
