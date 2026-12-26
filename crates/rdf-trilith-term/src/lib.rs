@@ -6,8 +6,12 @@ mod term;
 #[cfg(feature = "oxrdf")]
 pub use compat::ConversionError;
 pub use error::ValidationError;
-pub use rdf_trilith_iri::{Iri, IriAbsolute, IriAbsoluteBuf, IriBuf, IriNormalized, IriNormalizedBuf};
-pub use position::{Object, ObjectBuf, Predicate, PredicateBuf, Subject, SubjectBuf};
+pub use position::{
+    GraphName, GraphNameBuf, Object, ObjectBuf, Predicate, PredicateBuf, Subject, SubjectBuf,
+};
+pub use rdf_trilith_iri::{
+    Iri, IriAbsolute, IriAbsoluteBuf, IriBuf, IriNormalized, IriNormalizedBuf,
+};
 pub use term::{
     BlankNode, BlankNodeBuf, LanguageTag, LanguageTagBuf, LexicalForm, LexicalFormBuf, Literal,
     LiteralBuf, Term, TermBuf,

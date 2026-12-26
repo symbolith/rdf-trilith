@@ -493,7 +493,6 @@ name = "rdf-trilith-dataset"
 version = "0.1.0"
 dependencies = [
  "rdf-trilith-graph",
- "rdf-trilith-macro-enum",
  "rdf-trilith-term",
 ]
 
