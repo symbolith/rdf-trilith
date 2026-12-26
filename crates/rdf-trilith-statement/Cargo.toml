@@ -1,9 +1,9 @@
 [package]
-name = "rdf-trilith-graph"
+name = "rdf-trilith-statement"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
-description = "RDF graph: the Triple trait, graph traits and an in-memory implementation"
+description = "RDF statements: the position traits of triples and quads, graph and dataset traits, and in-memory implementations"
 license.workspace = true
 
 [features]

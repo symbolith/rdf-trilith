@@ -1,11 +1,11 @@
-//! Conversions between [`oxrdf`] triples and rdf-trilith-graph triples.
+//! Conversions between [`oxrdf`] triples and rdf-trilith-statement triples.
 //!
 //! - `oxrdf::Triple` -from_oxrdf-> `(SubjectBuf, PredicateBuf, ObjectBuf)`
-//! - `impl Triple` -to_oxrdf-> `oxrdf::Triple`
+//! - `impl TriplePositions` -to_oxrdf-> `oxrdf::Triple`
 
 use rdf_trilith_term::{ConversionError, ObjectBuf, PredicateBuf, SubjectBuf};
 
-use crate::Triple;
+use crate::TriplePositions;
 
 pub fn from_oxrdf(
     triple: oxrdf::Triple,
@@ -17,7 +17,7 @@ pub fn from_oxrdf(
     ))
 }
 
-pub fn to_oxrdf(triple: impl Triple) -> oxrdf::Triple {
+pub fn to_oxrdf(triple: impl TriplePositions) -> oxrdf::Triple {
     oxrdf::Triple::new(
         oxrdf::NamedOrBlankNode::from(triple.subject()),
         oxrdf::NamedNodeRef::from(triple.predicate()),

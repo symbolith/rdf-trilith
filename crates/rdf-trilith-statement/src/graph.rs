@@ -2,11 +2,11 @@ use std::collections::HashSet;
 
 use rdf_trilith_term::{ObjectBuf, PredicateBuf, SubjectBuf};
 
-use crate::triple::Triple;
+use crate::triple::TriplePositions;
 
 pub trait Graph {
-    fn triples(&self) -> impl Iterator<Item = &impl Triple>;
-    fn contains(&self, triple: impl Triple) -> bool;
+    fn triples(&self) -> impl Iterator<Item = &impl TriplePositions>;
+    fn contains(&self, triple: impl TriplePositions) -> bool;
     fn len(&self) -> usize;
 
     fn is_empty(&self) -> bool {
@@ -15,16 +15,16 @@ pub trait Graph {
 }
 
 pub trait GraphMut: Graph {
-    fn insert(&mut self, triple: impl Triple) -> bool;
-    fn remove(&mut self, triple: impl Triple) -> bool;
+    fn insert(&mut self, triple: impl TriplePositions) -> bool;
+    fn remove(&mut self, triple: impl TriplePositions) -> bool;
 }
 
-impl<Inner: Graph> Graph for &Inner {
-    fn triples(&self) -> impl Iterator<Item = &impl Triple> {
+impl<T: Graph> Graph for &T {
+    fn triples(&self) -> impl Iterator<Item = &impl TriplePositions> {
         (**self).triples()
     }
 
-    fn contains(&self, triple: impl Triple) -> bool {
+    fn contains(&self, triple: impl TriplePositions) -> bool {
         (**self).contains(triple)
     }
 
@@ -33,12 +33,12 @@ impl<Inner: Graph> Graph for &Inner {
     }
 }
 
-impl<Inner: Graph> Graph for &mut Inner {
-    fn triples(&self) -> impl Iterator<Item = &impl Triple> {
+impl<T: Graph> Graph for &mut T {
+    fn triples(&self) -> impl Iterator<Item = &impl TriplePositions> {
         (**self).triples()
     }
 
-    fn contains(&self, triple: impl Triple) -> bool {
+    fn contains(&self, triple: impl TriplePositions) -> bool {
         (**self).contains(triple)
     }
 
@@ -47,12 +47,12 @@ impl<Inner: Graph> Graph for &mut Inner {
     }
 }
 
-impl<Inner: GraphMut> GraphMut for &mut Inner {
-    fn insert(&mut self, triple: impl Triple) -> bool {
+impl<T: GraphMut> GraphMut for &mut T {
+    fn insert(&mut self, triple: impl TriplePositions) -> bool {
         (**self).insert(triple)
     }
 
-    fn remove(&mut self, triple: impl Triple) -> bool {
+    fn remove(&mut self, triple: impl TriplePositions) -> bool {
         (**self).remove(triple)
     }
 }
@@ -67,11 +67,11 @@ impl MemoryGraph {
 }
 
 impl Graph for MemoryGraph {
-    fn triples(&self) -> impl Iterator<Item = &impl Triple> {
+    fn triples(&self) -> impl Iterator<Item = &impl TriplePositions> {
         self.0.iter()
     }
 
-    fn contains(&self, triple: impl Triple) -> bool {
+    fn contains(&self, triple: impl TriplePositions) -> bool {
         self.0.contains(&owned(triple))
     }
 
@@ -80,20 +80,20 @@ impl Graph for MemoryGraph {
     }
 }
 
-fn owned(triple: impl Triple) -> (SubjectBuf, PredicateBuf, ObjectBuf) {
+fn owned(triple: impl TriplePositions) -> (SubjectBuf, PredicateBuf, ObjectBuf) {
     (
         triple.subject().into(),
-        triple.predicate().to_owned(),
+        triple.predicate().into(),
         triple.object().into(),
     )
 }
 
 impl GraphMut for MemoryGraph {
-    fn insert(&mut self, triple: impl Triple) -> bool {
+    fn insert(&mut self, triple: impl TriplePositions) -> bool {
         self.0.insert(owned(triple))
     }
 
-    fn remove(&mut self, triple: impl Triple) -> bool {
+    fn remove(&mut self, triple: impl TriplePositions) -> bool {
         self.0.remove(&owned(triple))
     }
 }
@@ -193,11 +193,11 @@ mod tests {
         struct BorrowedGraph<'a>(HashSet<(Subject<'a>, Predicate<'a>, Object<'a>)>);
 
         impl Graph for BorrowedGraph<'_> {
-            fn triples(&self) -> impl Iterator<Item = &impl Triple> {
+            fn triples(&self) -> impl Iterator<Item = &impl TriplePositions> {
                 self.0.iter()
             }
 
-            fn contains(&self, triple: impl Triple) -> bool {
+            fn contains(&self, triple: impl TriplePositions) -> bool {
                 self.0
                     .contains(&(triple.subject(), triple.predicate(), triple.object()))
             }
