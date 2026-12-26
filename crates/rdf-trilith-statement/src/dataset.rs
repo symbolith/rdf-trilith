@@ -1,15 +1,16 @@
 use std::collections::{HashMap, HashSet};
 
-use rdf_trilith_graph::{Graph, MemoryGraph, Triple};
 use rdf_trilith_term::{GraphName, GraphNameBuf, ObjectBuf, PredicateBuf, SubjectBuf};
 
-use crate::quad::Quad;
+use crate::graph::{Graph, MemoryGraph};
+use crate::quad::QuadPositions;
+use crate::triple::TriplePositions;
 
 pub trait Dataset {
-    fn quads(&self) -> impl Iterator<Item = &impl Quad>;
+    fn quads(&self) -> impl Iterator<Item = &impl QuadPositions>;
     fn graph(&self, graph_name: Option<GraphName<'_>>) -> Option<&(impl Graph + use<Self>)>;
     fn graph_names(&self) -> impl Iterator<Item = GraphName<'_>>;
-    fn contains(&self, quad: impl Quad) -> bool;
+    fn contains(&self, quad: impl QuadPositions) -> bool;
     fn len(&self) -> usize;
 
     fn is_empty(&self) -> bool {
@@ -18,16 +19,16 @@ pub trait Dataset {
 }
 
 pub trait DatasetMut: Dataset {
-    fn insert(&mut self, quad: impl Quad) -> bool;
-    fn remove(&mut self, quad: impl Quad) -> bool;
+    fn insert(&mut self, quad: impl QuadPositions) -> bool;
+    fn remove(&mut self, quad: impl QuadPositions) -> bool;
 }
 
-impl<'a, Inner: Dataset> Dataset for &'a Inner {
-    fn quads(&self) -> impl Iterator<Item = &impl Quad> {
+impl<'a, T: Dataset> Dataset for &'a T {
+    fn quads(&self) -> impl Iterator<Item = &impl QuadPositions> {
         (**self).quads()
     }
 
-    fn graph(&self, graph_name: Option<GraphName<'_>>) -> Option<&(impl Graph + use<'a, Inner>)> {
+    fn graph(&self, graph_name: Option<GraphName<'_>>) -> Option<&(impl Graph + use<'a, T>)> {
         (**self).graph(graph_name)
     }
 
@@ -35,7 +36,7 @@ impl<'a, Inner: Dataset> Dataset for &'a Inner {
         (**self).graph_names()
     }
 
-    fn contains(&self, quad: impl Quad) -> bool {
+    fn contains(&self, quad: impl QuadPositions) -> bool {
         (**self).contains(quad)
     }
 
@@ -44,12 +45,12 @@ impl<'a, Inner: Dataset> Dataset for &'a Inner {
     }
 }
 
-impl<'a, Inner: Dataset> Dataset for &'a mut Inner {
-    fn quads(&self) -> impl Iterator<Item = &impl Quad> {
+impl<'a, T: Dataset> Dataset for &'a mut T {
+    fn quads(&self) -> impl Iterator<Item = &impl QuadPositions> {
         (**self).quads()
     }
 
-    fn graph(&self, graph_name: Option<GraphName<'_>>) -> Option<&(impl Graph + use<'a, Inner>)> {
+    fn graph(&self, graph_name: Option<GraphName<'_>>) -> Option<&(impl Graph + use<'a, T>)> {
         (**self).graph(graph_name)
     }
 
@@ -57,7 +58,7 @@ impl<'a, Inner: Dataset> Dataset for &'a mut Inner {
         (**self).graph_names()
     }
 
-    fn contains(&self, quad: impl Quad) -> bool {
+    fn contains(&self, quad: impl QuadPositions) -> bool {
         (**self).contains(quad)
     }
 
@@ -66,12 +67,12 @@ impl<'a, Inner: Dataset> Dataset for &'a mut Inner {
     }
 }
 
-impl<Inner: DatasetMut> DatasetMut for &mut Inner {
-    fn insert(&mut self, quad: impl Quad) -> bool {
+impl<T: DatasetMut> DatasetMut for &mut T {
+    fn insert(&mut self, quad: impl QuadPositions) -> bool {
         (**self).insert(quad)
     }
 
-    fn remove(&mut self, quad: impl Quad) -> bool {
+    fn remove(&mut self, quad: impl QuadPositions) -> bool {
         (**self).remove(quad)
     }
 }
@@ -95,11 +96,11 @@ impl QuadGraph {
 }
 
 impl Graph for QuadGraph {
-    fn triples(&self) -> impl Iterator<Item = &impl Triple> {
+    fn triples(&self) -> impl Iterator<Item = &impl TriplePositions> {
         self.quads.iter()
     }
 
-    fn contains(&self, triple: impl Triple) -> bool {
+    fn contains(&self, triple: impl TriplePositions) -> bool {
         self.quads.contains(&owned(triple, self.graph_name.clone()))
     }
 
@@ -109,12 +110,12 @@ impl Graph for QuadGraph {
 }
 
 fn owned(
-    triple: impl Triple,
+    triple: impl TriplePositions,
     graph_name: Option<GraphNameBuf>,
 ) -> (SubjectBuf, PredicateBuf, ObjectBuf, Option<GraphNameBuf>) {
     (
         triple.subject().into(),
-        triple.predicate().to_owned(),
+        triple.predicate().into(),
         triple.object().into(),
         graph_name,
     )
@@ -146,7 +147,7 @@ impl From<MemoryGraph> for MemoryDataset {
 }
 
 impl Dataset for MemoryDataset {
-    fn quads(&self) -> impl Iterator<Item = &impl Quad> {
+    fn quads(&self) -> impl Iterator<Item = &impl QuadPositions> {
         self.0.values().flat_map(|graph| graph.quads.iter())
     }
 
@@ -158,7 +159,7 @@ impl Dataset for MemoryDataset {
         self.0.keys().flatten().map(GraphName::from)
     }
 
-    fn contains(&self, quad: impl Quad) -> bool {
+    fn contains(&self, quad: impl QuadPositions) -> bool {
         let quad = owned_quad(quad);
         self.0
             .get(&quad.3)
@@ -170,13 +171,15 @@ impl Dataset for MemoryDataset {
     }
 }
 
-fn owned_quad(quad: impl Quad) -> (SubjectBuf, PredicateBuf, ObjectBuf, Option<GraphNameBuf>) {
+fn owned_quad(
+    quad: impl QuadPositions,
+) -> (SubjectBuf, PredicateBuf, ObjectBuf, Option<GraphNameBuf>) {
     let graph_name = quad.graph_name().map(GraphNameBuf::from);
     owned(quad, graph_name)
 }
 
 impl DatasetMut for MemoryDataset {
-    fn insert(&mut self, quad: impl Quad) -> bool {
+    fn insert(&mut self, quad: impl QuadPositions) -> bool {
         let quad = owned_quad(quad);
         self.0
             .entry(quad.3.clone())
@@ -185,7 +188,7 @@ impl DatasetMut for MemoryDataset {
             .insert(quad)
     }
 
-    fn remove(&mut self, quad: impl Quad) -> bool {
+    fn remove(&mut self, quad: impl QuadPositions) -> bool {
         let quad = owned_quad(quad);
         let Some(graph) = self.0.get_mut(&quad.3) else {
             return false;
@@ -200,10 +203,10 @@ impl DatasetMut for MemoryDataset {
 
 #[cfg(test)]
 mod tests {
-    use rdf_trilith_graph::GraphMut;
     use rdf_trilith_term::{BlankNodeBuf, Iri, IriBuf, Object, Predicate, Subject};
 
     use super::*;
+    use crate::graph::GraphMut;
 
     fn iri(text: &str) -> &Iri {
         Iri::new(text).unwrap()
@@ -381,7 +384,7 @@ mod tests {
 
     #[test]
     fn generic_code_drills_into_graphs() {
-        fn lookup(dataset: &impl Dataset, quad: impl Quad) -> bool {
+        fn lookup(dataset: &impl Dataset, quad: impl QuadPositions) -> bool {
             dataset
                 .graph(quad.graph_name())
                 .is_some_and(|graph| graph.contains(&quad))
@@ -410,11 +413,11 @@ mod tests {
         );
 
         impl Graph for BorrowedQuads<'_> {
-            fn triples(&self) -> impl Iterator<Item = &impl Triple> {
+            fn triples(&self) -> impl Iterator<Item = &impl TriplePositions> {
                 self.0.iter()
             }
 
-            fn contains(&self, triple: impl Triple) -> bool {
+            fn contains(&self, triple: impl TriplePositions) -> bool {
                 self.0
                     .contains(&(triple.subject(), triple.predicate(), triple.object(), None))
             }
@@ -425,7 +428,7 @@ mod tests {
         }
 
         impl<'a> Dataset for BorrowedQuads<'a> {
-            fn quads(&self) -> impl Iterator<Item = &impl Quad> {
+            fn quads(&self) -> impl Iterator<Item = &impl QuadPositions> {
                 self.0.iter()
             }
 
@@ -437,7 +440,7 @@ mod tests {
                 std::iter::empty()
             }
 
-            fn contains(&self, quad: impl Quad) -> bool {
+            fn contains(&self, quad: impl QuadPositions) -> bool {
                 self.0.contains(&(
                     quad.subject(),
                     quad.predicate(),

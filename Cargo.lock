@@ -489,22 +489,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rdf-trilith-dataset"
-version = "0.1.0"
-dependencies = [
- "rdf-trilith-graph",
- "rdf-trilith-term",
-]
-
-[[package]]
-name = "rdf-trilith-graph"
-version = "0.1.0"
-dependencies = [
- "oxrdf",
- "rdf-trilith-term",
-]
-
-[[package]]
 name = "rdf-trilith-iri"
 version = "0.1.0"
 dependencies = [
@@ -538,6 +522,14 @@ version = "0.1.0"
 dependencies = [
  "proptest",
  "snafu",
+]
+
+[[package]]
+name = "rdf-trilith-statement"
+version = "0.1.0"
+dependencies = [
+ "oxrdf",
+ "rdf-trilith-term",
 ]
 
 [[package]]
