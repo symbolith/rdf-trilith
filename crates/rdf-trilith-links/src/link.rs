@@ -1,5 +1,5 @@
 use rdf_trilith_iri::{IriAbsolute, IriRelative};
-use rdf_trilith_macro_validated::{validated_str, validated_string};
+use rdf_trilith_macro_validated::validated;
 use snafu::Snafu;
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Hash)]
@@ -49,8 +49,7 @@ pub enum ConversionError {
     Iri { source: rdf_trilith_iri::ValidationError },
 }
 
-validated_str!(pub Key, validate_key => ValidationError);
-validated_string!(pub KeyBuf for Key, validate_key => ValidationError);
+validated!(pub KeyBuf for Key, validate_key => ValidationError);
 
 fn validate_key(input: &str) -> Result<(), ValidationError> {
     validate_newline_free(input)?;

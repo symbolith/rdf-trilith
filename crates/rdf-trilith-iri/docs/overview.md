@@ -74,6 +74,6 @@ No owned variants: components always borrow from a parent IRI/URI string.
 ### Invariants
 
 - All types are `#[repr(transparent)]` newtypes over `str` (borrowed) or `String` (owned)
-- All newtypes are generated via rdf-trilith-macro-validated's `validated_str!` / `validated_string!` macros, so newtype boilerplate is never hand-written
+- All newtypes are generated via rdf-trilith-macro-validated's `validated!` (borrowed/owned pairs) and `validated_str!` (components) macros, so newtype boilerplate is never hand-written
 - `Deref` is reserved for the owned→borrowed→`str` chain; subtype coercions use `AsRef` (matches the iri-string convention)
 - The complete trait-impl surface connecting the types to each other is specified in [morphism.md](morphism.md); the borrowed/owned and string surface in [validated.md](../../rdf-trilith-macro-validated/docs/validated.md)

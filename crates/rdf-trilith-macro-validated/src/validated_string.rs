@@ -38,6 +38,7 @@
 /// (+ Clone, Debug, Display, Eq, PartialEq (also vs $Borrowed, &$Borrowed),
 ///    Hash, Ord, PartialOrd)
 /// ```
+#[doc(hidden)]
 #[macro_export]
 macro_rules! validated_string {
     ($vis:vis $Name:ident for $Borrowed:ident, $validate:expr => $Error:ty) => {
