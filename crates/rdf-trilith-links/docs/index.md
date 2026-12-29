@@ -4,6 +4,7 @@
 
 - syntactic forms: markdown inline links, wiki links, autolinks (grammars in [link-forms.md](link-forms.md))
 - parsing one link string into its typed structure
+- finding every link in a text, behind the cargo feature `scanner`
 - a common link type every form converts into and can be created from
 - out of scope: reference-style links `[a][ref]`, embeds `![[x]]` and `![a](x.png)`, GFM bare autolinks (`www.x.y`, `user@mail.org`), email autolinks (`<user@mail.org>`)
 
@@ -15,8 +16,8 @@ bottom:
 | Case     | Shape                                 | Examples                         | Resolution                                    |
 |----------|---------------------------------------|----------------------------------|-----------------------------------------------|
 | absolute | has a scheme                | `https://x.y/b`, `mailto:a@b.c`     | none; the target is already an IRI            |
-| relative | everything else             | ``, `./x.md`, `x.md`, `a/x`, `x#s`  | RFC 3986 against a base, the current document |
 | key      | bare name: no `/` `.` `#`   | `x`, `[[x]]`                        | resolver: look up the key |
+| relative | everything else             | ``, `./x.md`, `x.md`, `a/x`, `x#s`  | RFC 3986 against a base, the current document |
 
 ## Semantics
 
@@ -71,9 +72,12 @@ Non-target parts, independent of case:
 
 1. Parse: a link string into its typed structure (`MarkdownLink`, `WikiLink`, `Autolink`).
 2. Unify: convert any parsed link into the common link type, and create any form from it.
+   - a form (`MarkdownLink`, `WikiLink`, `Autolink`) holds slices of the text as written
+   - the common `Link` holds target, text and title unescaped and owns them
 3. Resolve, per case:
    - absolute: pass through
    - relative: RFC 3986 against the base
    - key: resolve IRI
+4. Scan: find every link in a text and parse it, each with its span (`Link::scan`).
 
 <!-- vim: set conceallevel=1: -->
