@@ -5,8 +5,13 @@ edition.workspace = true
 rust-version.workspace = true
 description = "Link type system converting markdown links, wiki links, and autolinks into each other"
 license.workspace = true
+readme = "README.md"
+
+[features]
+scanner = ["dep:pulldown-cmark"]
 
 [dependencies]
+pulldown-cmark = { workspace = true, optional = true }
 rdf-trilith-iri.workspace = true
 rdf-trilith-macro-validated.workspace = true
 snafu.workspace = true

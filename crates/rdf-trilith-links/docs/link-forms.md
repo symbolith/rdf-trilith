@@ -31,11 +31,20 @@ DEST_BRACKET_CHAR ::= (ANY_CHAR - ('<' | '>' | NEWLINE | '\')) | '\' ASCII_PUNCT
 DEST_PLAIN_CHAR   ::= (ANY_CHAR - (SP | CONTROL | '\')) | '\' ASCII_PUNCT
 ```
 
-Reduced:
+Beyond the grammar: a plain destination holds parentheses only in balanced pairs.
+
+Text, destination and title are kept as written, backslash escapes included.
+The common link holds them unescaped.
+
+Reduced, the spelling `Display` writes:
 
 ```
 [text](destination "title")
 ```
+
+The destination is plain, and `<destination>` only when it holds whitespace or
+unbalanced parentheses. The title takes the first of `"…"`, `'…'`, `(…)` that
+holds it verbatim.
 
 ## Autolinks
 
@@ -47,14 +56,14 @@ autolink     ::= '<' SCHEME ':' (ANY_CHAR - (SP | '<' | '>'))* '>'
 SCHEME            ::= [A-Za-z] [A-Za-z0-9+.-]*
 ```
 
-Deviation from CommonMark: the target is a full RFC 3987 absolute IRI, so the
+Deviation from CommonMark: the target is a full RFC 3987 IRI, so the
 scheme carries no 32-character bound and the body must validate as an IRI, not
 merely avoid space, `<`, and `>`.
 
 Reduced:
 
 ```
-<scheme:absolute-uri>
+<scheme:iri>
 ```
 
 ## Wiki links
