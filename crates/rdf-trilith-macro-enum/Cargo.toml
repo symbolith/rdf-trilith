@@ -7,4 +7,4 @@ description = "Enum morphism macro: variant widening impls and narrowing accesso
 license.workspace = true
 
 [dependencies]
-paste.workspace = true
+pastey.workspace = true
