@@ -1,5 +1,5 @@
 #[doc(hidden)]
-pub use paste;
+pub use pastey;
 
 #[macro_use]
 mod morphism;

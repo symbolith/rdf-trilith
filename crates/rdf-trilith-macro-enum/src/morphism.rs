@@ -24,7 +24,7 @@ macro_rules! morphism {
     };
 
     ($Narrow:ident => $Broad:ident { $($variant:ident),+ $(,)? }) => {
-        $crate::paste::paste! {
+        $crate::pastey::paste! {
             impl<'a> ::core::convert::From<$Narrow<'a>> for $Broad<'a> {
                 fn from(value: $Narrow<'a>) -> Self {
                     match value {
@@ -64,7 +64,7 @@ macro_rules! morphism {
     };
 
     ($Source:ident as $variant:ident => $Enum:ident) => {
-        $crate::paste::paste! {
+        $crate::pastey::paste! {
             impl<'a> ::core::convert::From<&'a $Source> for $Enum<'a> {
                 fn from(value: &'a $Source) -> Self {
                     Self::$variant(value.as_ref())
@@ -80,7 +80,7 @@ macro_rules! morphism {
     };
 
     (@variant $Enum:ident, $variant:ident) => {
-        $crate::paste::paste! {
+        $crate::pastey::paste! {
             impl<'a> ::core::convert::From<&'a $variant> for $Enum<'a> {
                 fn from(value: &'a $variant) -> Self {
                     Self::$variant(value)
@@ -114,7 +114,7 @@ macro_rules! morphism {
     };
 
     (@bridge $Enum:ident { $($variant:ident),+ }) => {
-        $crate::paste::paste! {
+        $crate::pastey::paste! {
             impl<'a> ::core::convert::From<&'a [<$Enum Buf>]> for $Enum<'a> {
                 fn from(value: &'a [<$Enum Buf>]) -> Self {
                     match value {
