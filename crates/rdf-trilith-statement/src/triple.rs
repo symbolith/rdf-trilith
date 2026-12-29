@@ -10,6 +10,15 @@ pub trait TriplePositions {
     fn subject(&self) -> Subject<'_>;
     fn predicate(&self) -> Predicate<'_>;
     fn object(&self) -> Object<'_>;
+
+    fn eq_triple(&self, other: impl TriplePositions) -> bool
+    where
+        Self: Sized,
+    {
+        self.subject() == other.subject()
+            && self.predicate() == other.predicate()
+            && self.object() == other.object()
+    }
 }
 
 impl TriplePositions for (Subject<'_>, Predicate<'_>, Object<'_>) {
@@ -175,6 +184,15 @@ mod tests {
         assert_eq!(owned.subject(), borrowed.subject());
         assert_eq!(owned.predicate(), borrowed.predicate());
         assert_eq!(owned.object(), borrowed.object());
+    }
+
+    #[test]
+    fn eq_triple_compares_across_forms() {
+        let borrowed = [iri("http://x/s"), iri("http://x/p"), iri("http://x/o")];
+        let different = [iri("http://x/s"), iri("http://x/p"), iri("http://x/other")];
+        assert!(owned().eq_triple(borrowed));
+        assert!(borrowed.eq_triple(owned()));
+        assert!(!owned().eq_triple(different));
     }
 
     #[test]

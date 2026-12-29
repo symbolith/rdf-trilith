@@ -10,6 +10,13 @@ use crate::triple::TriplePositions;
 
 pub trait QuadPositions: TriplePositions {
     fn graph_name(&self) -> Option<GraphName<'_>>;
+
+    fn eq_quad(&self, other: impl QuadPositions) -> bool
+    where
+        Self: Sized,
+    {
+        self.eq_triple(&other) && self.graph_name() == other.graph_name()
+    }
 }
 
 impl TriplePositions
@@ -203,6 +210,19 @@ mod tests {
         let owned = (triple.clone(), Some(GraphNameBuf::from(name)));
         assert_eq!(owned.graph_name(), Some(name));
         assert_eq!(owned.subject(), triple.subject());
+    }
+
+    #[test]
+    fn eq_quad_compares_graph_names() {
+        let triple = (
+            SubjectBuf::from(iri_buf("http://x/s")),
+            iri_buf("http://x/p"),
+            ObjectBuf::from(iri_buf("http://x/o")),
+        );
+        let named = (&triple, Some(GraphName::from(iri("http://x/g"))));
+        let default = (&triple, None::<GraphName>);
+        assert!(owned().eq_quad(named));
+        assert!(!owned().eq_quad(default));
     }
 
     #[test]
